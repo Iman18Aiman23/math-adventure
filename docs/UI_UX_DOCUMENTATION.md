@@ -609,11 +609,21 @@ Used in game screens at bottom
 ## 9. CSS Variables (Theme System)
 
 ### Color Variables
+
+#### Updated Palette (`MengenalHuruf.jsx:12, :15-21`)
+```css
+--primary-accent: #E8821A   /* Primary accent (BM module) */
+--az-focus: #3B82F6         /* AZ letter focus */
+--text-primary: #1E293B
+--text-secondary: #334155
+--text-muted: #475569
+--page-bg: #F8FAFC          /* Page background */
+```
+
+#### Legacy Duolingo Tokens (still used by `duo-*` components)
 ```css
 --bg-white: #ffffff
 --bg-light: #f7f7f7
---text-primary: #3C3C3C
---text-secondary: #AFAFAF
 --border-color: #E5E5E5
 
 --duo-yellow: #FFC800 (XP/Stars)
@@ -624,6 +634,18 @@ Used in game screens at bottom
 --duo-green: #6BCB77 (Math)
 --duo-teal: #4ECDC4 (Speaking)
 ```
+
+### Letter Card Palettes (AZ Grid)
+
+The AZ letter cards cycle through five premium hues (`MengenalHuruf.jsx:15-21`):
+
+| Hue | Primary | Tint (secondary) | Deep | Ink |
+|-----|---------|------------------|------|-----|
+| Blue | `#3B82F6` | `#EFF6FF` | `#1D4ED8` | `#2563EB` |
+| Green | `#10B981` | `#F0FDF4` | `#15803D` | `#16A34A` |
+| Red | `#EF4444` | `#FEF2F2` | `#B91C1C` | `#DC2626` |
+| Amber | `#F59E0B` | `#FFFBEB` | `#B45309` | `#D97706` |
+| Purple | `#8B5CF6` | `#FAF5FF` | `#6D28D9` | `#9333EA` |
 
 ### Layout Variables
 ```css

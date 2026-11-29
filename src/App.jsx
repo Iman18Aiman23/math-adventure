@@ -336,6 +336,29 @@ import { GamificationProvider } from './contexts/GamificationContext';
 import { migrateLegacyData } from './services/legacyMigration';
 import GlobalXpToast from './components/_shared/GlobalXpToast';
 
+// Reading A–Z KV routes. The old B–G id is kept as an alias so saved
+// navigation state from before the split still opens the first route.
+const KV_TOPIC_GROUPS = {
+  '1-1-10-kv-b-g': 'kv-bd',
+  '1-1-10-kv-b-d': 'kv-bd',
+  '1-1-11-kv-f-h': 'kv-fh',
+  '1-1-12-kv-j-l': 'kv-jl',
+  '1-1-13-kv-m-p': 'kv-mp',
+  '1-1-14-kv-q-s': 'kv-qs',
+  '1-1-15-kv-t-w': 'kv-tw',
+  '1-1-16-kv-x-z': 'kv-xz',
+};
+
+const KV_NEXT_TOPIC = {
+  '1-1-10-kv-b-g': '1-1-11-kv-f-h',
+  '1-1-10-kv-b-d': '1-1-11-kv-f-h',
+  '1-1-11-kv-f-h': '1-1-12-kv-j-l',
+  '1-1-12-kv-j-l': '1-1-13-kv-m-p',
+  '1-1-13-kv-m-p': '1-1-14-kv-q-s',
+  '1-1-14-kv-q-s': '1-1-15-kv-t-w',
+  '1-1-15-kv-t-w': '1-1-16-kv-x-z',
+};
+
 // ── Themes ───────────────────────────────────────────────────────────────────
 export const THEMES = {
   // Soft & warm — rose. (key kept as 'cosmic' for saved-selection compatibility)
@@ -1055,7 +1078,7 @@ export default function App() {
           const topicOnBack = handleBackFromBmTopic;
           // Post-quiz "Topik Seterusnya" — next node in the same module trail
           // (undefined on the last topic, the layout then offers the trail).
-          const bmNextId = getNextTopicId(bmTopic);
+          const bmNextId = KV_NEXT_TOPIC[bmTopic] || getNextTopicId(bmTopic);
           const bmNextTopic = bmNextId ? () => navigate(() => setBmTopic(bmNextId)) : undefined;
           // "Modul Seterusnya" — open the NEXT module's hub (trail) page, not a topic.
           const bmNextModId = getNextModuleId(bmTopic);
@@ -1099,9 +1122,10 @@ export default function App() {
                 topicComplete={(id) => markTopicCompleted(id)}
                 onNextTopic={bmNextTopic} key={bmTopic} />
             </Suspense>;
-          if (bmTopic === '1-1-10-kv-b-g')
+          const kvGroup = KV_TOPIC_GROUPS[bmTopic];
+          if (kvGroup)
             return <Suspense fallback={<LoadingSpinner />}>
-              <MengenalHuruf group="kv-bg" onBack={topicOnBack} language={language}
+              <MengenalHuruf group={kvGroup} onBack={topicOnBack} language={language}
                 topicComplete={(id) => markTopicCompleted(id)}
                 onNextTopic={bmNextTopic} key={bmTopic} />
             </Suspense>;

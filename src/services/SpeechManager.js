@@ -228,6 +228,12 @@ class SpeechManagerClass {
     return best[0]?.voice ?? null;
   }
 
+  _normalizeSpeechText(text) {
+    if (typeof text !== 'string' || !text) return text;
+    const known = { API: 'Api' };
+    return text.replace(/\b[A-Z]{2,}\b/g, (word) => known[word] ?? (word[0] + word.slice(1).toLowerCase()));
+  }
+
   /**
    * Speak text aloud.
    * @param {string} text
@@ -243,7 +249,7 @@ class SpeechManagerClass {
 
       const normalLang = this._normalizeLang(lang);
       const isArabic   = normalLang.startsWith('ar');
-      const utterance  = new SpeechSynthesisUtterance(text);
+      const utterance  = new SpeechSynthesisUtterance(this._normalizeSpeechText(text));
       utterance.lang   = normalLang;
       // Arabic needs natural pitch (1.0) and slower rate for clear tajwid pronunciation.
       // English/Malay use high pitch (1.5) on a female voice for a child-like timbre.

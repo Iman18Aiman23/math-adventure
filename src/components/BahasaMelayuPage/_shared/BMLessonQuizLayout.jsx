@@ -59,6 +59,12 @@ export default function BMLessonQuizLayout({
   matchLearn = false,
   // Compact completion quiz variant used by the Huruf KV B-G lesson.
   kvQuiz = false,
+  // Compact consonant quiz: same prompt shell as KV, but the child picks the
+  // missing initial consonant instead of a syllable.
+  consonantQuiz = false,
+  // Compact vowel quiz: same shell, but the child picks the missing initial
+  // vowel instead of a syllable.
+  vowelQuiz = false,
   ...accountProps
 }) {
   const quizRef = useRef(null);
@@ -68,8 +74,10 @@ export default function BMLessonQuizLayout({
   const { awardXP, completeTopicAttempt, loseHeart, hearts, gems } = useGamification('bm');
   const headerBack = useBrowserBack(onBack);
   const streakRef = useRef(0);
+  const maxStreakRef = useRef(0);
   const awardedIdxRef = useRef(-1);
   const completionHandledRef = useRef(false);
+  const rewardHandledRef = useRef(false);
 
   const {
     idx, score, answered, selected, finished,
@@ -78,9 +86,11 @@ export default function BMLessonQuizLayout({
   } = quiz;
 
   const pct = totalRounds > 0 ? Math.round((score / totalRounds) * 100) : 0;
+  const compactQuiz = kvQuiz || consonantQuiz || vowelQuiz;
   const hasLongOptions = !!currentQ?.options?.some((option) => option.length > 20);
   const stars = pct >= 80 ? 3 : pct >= 50 ? 2 : 1;
   const passed = pct >= passPct;
+  const spokenPrompt = currentQ?.audioText;
 
   useEffect(() => {
     return () => SpeechManager.stopSpeaking();
@@ -93,8 +103,10 @@ export default function BMLessonQuizLayout({
   useEffect(() => {
     if (!finished) {
       completionHandledRef.current = false;
+      rewardHandledRef.current = false;
       awardedIdxRef.current = -1;
       streakRef.current = 0;
+      maxStreakRef.current = 0;
     }
   }, [finished]);
 
@@ -110,66 +122,74 @@ export default function BMLessonQuizLayout({
   }, [finished, passed, topicId, topicComplete, completeTopicAttempt, score, totalRounds]);
 
   useEffect(() => {
-    if (finished && passed) {
-      confetti({ particleCount: 200, spread: 140, origin: { y: 0.5 }, zIndex: 2000 });
-    }
-  }, [finished, passed]);
-
-  useEffect(() => {
-    if (currentQ?.audioText && !finished && !instructionMode) {
+    if (spokenPrompt && !finished && !instructionMode) {
       const t = setTimeout(() => {
         SpeechManager.stopSpeaking();
-        SpeechManager.speak(currentQ.audioText, 'ms-MY', { rate: 0.7, pitch: 1.2 });
+        SpeechManager.speak(spokenPrompt, 'ms-MY', { rate: 0.7, pitch: 1.2 });
       }, 300);
       return () => { clearTimeout(t); SpeechManager.stopSpeaking(); };
     }
-  }, [idx, currentQ?.audioText, finished, instructionMode]);
+  }, [idx, spokenPrompt, finished, instructionMode]);
 
   useEffect(() => {
-    if (!answered) return;
+    if (!answered || awardedIdxRef.current === idx) return;
+    awardedIdxRef.current = idx;
     if (selected === correctIdx) {
-      confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 }, zIndex: 2000 });
-      // Award XP once per question
-      if (awardedIdxRef.current !== idx) {
-        awardedIdxRef.current = idx;
-        streakRef.current += 1;
-        // Streak bonus fires at milestones: 5, 10, 15... consecutive correct
-        const isMilestone = streakRef.current % 5 === 0;
-        // Toast shows the ACTUAL awarded amounts — repeat runs of a completed
-        // topic earn practice-rate XP (see PRACTICE_XP_MULTIPLIER).
-        Promise.all([
-          awardXP(10, 'quiz', topicId),
-          isMilestone ? awardXP(5, 'streak_bonus', topicId) : Promise.resolve(0),
-        ]).then(([base, bonus]) => {
-          if (base > 0 || bonus > 0) {
-            // Fire the shared top-center toast (GlobalXpToast, mounted at app
-            // root) so every BM topic shows the reward in the same place.
-            window.dispatchEvent(new CustomEvent('xp-toast', { detail: { xp: base, streakBonus: bonus } }));
-          }
-        });
-      }
-    } else if (awardedIdxRef.current !== idx) {
-      // Once per question: reset streak + lose a heart (gentle, floors at 0)
-      awardedIdxRef.current = idx;
+      streakRef.current += 1;
+      maxStreakRef.current = Math.max(maxStreakRef.current, streakRef.current);
+    } else {
       streakRef.current = 0;
       loseHeart();
     }
-  }, [answered, selected, correctIdx, idx, awardXP, topicId, loseHeart]);
+  }, [answered, selected, correctIdx, idx, loseHeart]);
+
+  useEffect(() => {
+    if (!finished || rewardHandledRef.current) return;
+    rewardHandledRef.current = true;
+    if (passed) {
+      confetti({ particleCount: 200, spread: 140, origin: { x: 0.5, y: 0.5 }, zIndex: 2000 });
+    }
+    const resultLine = language === 'bm'
+      ? (passed ? 'Tahniah, awak pandai sekali' : 'Cuba lagi, anda pasti boleh!')
+      : (passed ? 'Congratulations, you are the best' : 'Ohh no, try again');
+    SpeechManager.stopSpeaking();
+    SpeechManager.speak(resultLine, language === 'bm' ? 'ms-MY' : 'en-US', { rate: 0.9, pitch: 1.2 });
+    const base = score * 10;
+    const bonus = Math.floor(maxStreakRef.current / 5) * 5;
+    Promise.all([
+      base > 0 ? awardXP(base, 'quiz', topicId) : Promise.resolve(0),
+      bonus > 0 ? awardXP(bonus, 'streak_bonus', topicId) : Promise.resolve(0),
+    ]).then(([awardedBase, awardedBonus]) => {
+      if (awardedBase > 0 || awardedBonus > 0) {
+        window.dispatchEvent(new CustomEvent('xp-toast', { detail: { xp: awardedBase, streakBonus: awardedBonus } }));
+      }
+    });
+  }, [finished, passed, score, awardXP, topicId, language]);
 
   const replayLabel = language === 'bm' ? 'Dengar semula' : 'Replay audio';
   const kvInstruction = language === 'bm'
-    ? 'Pilih gabungan KV di awal perkataan'
-    : 'Choose the KV pair at the start';
-  const questionText = kvQuiz && currentQ?.question === 'kvStart'
+    ? 'Pilih suku kata di awal perkataan'
+    : 'Choose the syllable at the start';
+  const consonantInstruction = language === 'bm'
+    ? 'Pilih konsonan yang betul'
+    : 'Choose the correct consonant';
+  const vowelInstruction = language === 'bm'
+    ? 'Pilih vokal yang betul'
+    : 'Choose the correct vowel';
+  const questionText = compactQuiz && currentQ?.question === 'kvStart'
     ? kvInstruction
+    : compactQuiz && currentQ?.question === 'konsonanStart'
+    ? consonantInstruction
+    : compactQuiz && currentQ?.question === 'vokalStart'
+    ? vowelInstruction
     : (currentQ?.question || (language === 'bm' ? 'Apakah bunyi ini?' : 'What sound is this?'));
   const progressPercent = totalRounds > 0 ? Math.round(((idx + 1) / totalRounds) * 100) : 0;
   const LessonShell = matchLearn ? MatchLearnShell : React.Fragment;
 
   const handleReplay = () => {
-    if (currentQ?.audioText) {
+    if (spokenPrompt) {
       SpeechManager.stopSpeaking();
-      SpeechManager.speak(currentQ.audioText, 'ms-MY', { rate: 0.7, pitch: 1.2 });
+      SpeechManager.speak(spokenPrompt, 'ms-MY', { rate: 0.7, pitch: 1.2 });
     }
   };
 
@@ -1166,9 +1186,176 @@ export default function BMLessonQuizLayout({
           .bm-lesson-root--kv .bm-pill.star .bm-pill-emoji,
           .bm-lesson-root--kv .bm-quiz-feedback { animation: none; }
         }
+        /* Consonant quiz: four single-letter options read best as a 2×2 grid. */
+        .bm-lesson-root--letter .bm-quiz-grid:not(.long) {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          max-width: min(100%, 360px);
+          margin-inline: auto;
+        }
+        .bm-lesson-root--letter .bm-quiz-kv-word-hint .is-blank {
+          color: #2563EB;
+          text-decoration: underline dashed;
+          text-underline-offset: 5px;
+        }
+        @media (min-width: 900px) {
+          .bm-lesson-root--letter .bm-quiz-grid:not(.long) {
+            max-width: min(100%, 480px);
+          }
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-prompt {
+          width: 100%;
+          max-width: 560px;
+          margin: 0 auto var(--sp-1);
+          gap: clamp(6px, 1.1vh, 12px);
+          padding: clamp(14px, 2.2vh, 22px) clamp(12px, 3vw, 20px);
+          background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+          border: 2px solid #DBEAFE;
+          border-radius: 24px;
+          box-shadow: inset 0 1px 0 #FFFFFF, 0 12px 24px -20px rgba(37, 99, 235, .55);
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-illustration {
+          width: clamp(104px, 17vh, 152px);
+          height: clamp(104px, 17vh, 152px);
+          margin-bottom: clamp(2px, .6vh, 8px);
+          font-size: clamp(68px, 12vh, 104px);
+          filter: drop-shadow(0 6px 5px rgba(15, 23, 42, .14));
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-illustration svg {
+          width: 100%; height: 100%;
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-row {
+          gap: clamp(10px, 2vw, 16px);
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint {
+          display: inline-flex; align-items: center;
+          font-size: clamp(40px, 7.2vh, 60px);
+          line-height: 1; letter-spacing: .01em;
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-blank {
+          display: inline-grid; place-items: center;
+          box-sizing: border-box;
+          min-width: 1.18em; height: 1.04em;
+          margin-right: .12em;
+          border: 2.5px dashed #60A5FA;
+          border-radius: 12px;
+          background: #EFF6FF; color: #2563EB;
+          font-size: .84em; line-height: 1;
+          text-decoration: none; text-underline-offset: 0;
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-blank-glyph {
+          display: block;
+          transform: translateY(-0.07em);
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-blank.is-filled .is-blank-glyph {
+          transform: translateY(0.02em);
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-blank.is-filled {
+          color: inherit; border-style: solid; border-color: currentColor;
+          background: #F8FAFC;
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-correct { color: #15803D; }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-wrong { color: #B91C1C; }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-correct .is-blank.is-filled {
+          background: #F0FDF4; border-color: #86EFAC;
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-word-hint .is-wrong .is-blank.is-filled {
+          background: #FEF2F2; border-color: #FCA5A5;
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-jawi {
+          font-size: clamp(20px, 3.2vh, 26px);
+          color: #475569;
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-speak {
+          width: clamp(46px, 7vh, 58px);
+          height: clamp(46px, 7vh, 58px);
+          flex: 0 0 auto;
+          border: 2px solid #93C5FD;
+          background: linear-gradient(180deg, #EFF6FF, #DBEAFE);
+          color: #1D4ED8;
+          box-shadow: 0 3px 0 #BFDBFE, 0 8px 16px -12px rgba(37, 99, 235, .75);
+          transform: translateY(0.06em);
+        }
+        .bm-lesson-root--kv .bm-quiz-kv-speak svg { width: 54%; height: 54%; }
+        .bm-lesson-root--kv .bm-quiz-question {
+          margin: clamp(6px, 1.1vh, 10px) 0 0;
+          font-size: clamp(16px, 2.6vh, 21px);
+          color: #334155;
+        }
+        .bm-lesson-root--kv .bm-quiz-grid,
+        .bm-lesson-root--kv .bm-quiz-grid.long {
+          max-width: min(100%, 340px);
+          margin: clamp(6px, 1.1vh, 10px) auto 0;
+          gap: clamp(8px, 1.4vh, 12px);
+        }
+        .bm-lesson-root--kv .bm-quiz-opt {
+          min-height: clamp(52px, 7.4vh, 70px);
+          padding: clamp(6px, 1.1vh, 10px) clamp(8px, 2vw, 12px);
+          border-radius: 16px;
+          font-size: clamp(22px, 3.8vh, 32px);
+          box-shadow: 0 4px 0 #94A3B8, 0 10px 18px -12px rgba(71, 85, 105, .7);
+        }
+        .bm-lesson-root--kv .bm-quiz-card {
+          justify-content: center;
+          align-items: center;
+          min-height: 80vh;
+          padding-bottom: 40px;
+        }
+        .bm-lesson-root--kv .bm-quiz-feedback-zone {
+          min-height: clamp(20px, 3.2vh, 30px);
+          margin-top: clamp(6px, 1vh, 10px);
+        }
+        .bm-lesson-root--kv .bm-quiz-feedback.correct,
+        .bm-lesson-root--kv .bm-quiz-feedback.wrong {
+          width: fit-content;
+          max-width: 100%;
+          min-height: 0;
+          display: inline-flex;
+          border-radius: 999px;
+          font-size: clamp(13px, 2.2vh, 16px);
+          font-weight: 800;
+          padding: clamp(5px, .9vh, 8px) 14px;
+        }
+        .bm-lesson-root--kv .bm-quiz-next-btn {
+          padding: clamp(5px, 1vh, 7px) clamp(26px, 7vw, 40px);
+        }
+        .bm-lesson-root--kv .bm-quiz-next-wrap {
+          margin-top: clamp(4px, .7vh, 7px);
+        }
+        .bm-lesson-root--kv .bm-pill.prog {
+          color: #1E3A8A;
+          background: #DBEAFE;
+          border-color: #60A5FA;
+          font-weight: 800;
+        }
+        .bm-lesson-root--kv .bm-lesson-footer {
+          color: #334155;
+          font-weight: 700;
+        }
+        @media (max-width: 560px) {
+          .bm-lesson-root--kv .bm-quiz-kv-prompt {
+            max-width: 100%;
+            padding: 14px 12px;
+            gap: 6px;
+          }
+          .bm-lesson-root--kv .bm-quiz-kv-illustration {
+            width: clamp(92px, 15vh, 118px);
+            height: clamp(92px, 15vh, 118px);
+            font-size: clamp(58px, 10.5vh, 82px);
+          }
+          .bm-lesson-root--kv .bm-quiz-kv-word-hint {
+            font-size: clamp(34px, 6.4vh, 46px);
+          }
+          .bm-lesson-root--kv .bm-quiz-kv-speak {
+            width: 44px; height: 44px;
+          }
+          .bm-lesson-root--kv .bm-quiz-opt {
+            min-height: 52px;
+            font-size: clamp(20px, 5vw, 26px);
+          }
+        }
       `}</style>
 
-      <div className={`bm-lesson-root${matchLearn ? ' bm-lesson-root--match mh-screen page-layout-root iman-layout' : ''}${kvQuiz ? ' bm-lesson-root--kv' : ''}`}>
+      <div className={`bm-lesson-root${matchLearn ? ' bm-lesson-root--match mh-screen page-layout-root iman-layout' : ''}${compactQuiz ? ' bm-lesson-root--kv' : ''}${(consonantQuiz || vowelQuiz) ? ' bm-lesson-root--letter' : ''}`}>
         <LessonShell>
         {matchLearn ? (
           <PageHeader {...accountProps} onBack={headerBack} language={language} backOnly />
@@ -1267,7 +1454,7 @@ export default function BMLessonQuizLayout({
               <div className="bm-quiz-stats">
                 <span className="bm-pill prog">
                   {language === 'bm' ? 'Soalan' : 'Question'} {idx + 1} / {totalRounds}
-                  {kvQuiz && <span className="bm-quiz-progress-pct"> · {progressPercent}%</span>}
+                  {compactQuiz && <span className="bm-quiz-progress-pct"> · {progressPercent}%</span>}
                 </span>
                 <span className="bm-pill-group">
                   <span className="bm-pill life"><span className="bm-pill-emoji" key={hearts}>❤️</span> {hearts}</span>
@@ -1280,8 +1467,8 @@ export default function BMLessonQuizLayout({
               </div>
 
               <div className="bm-quiz-card">
-                {kvQuiz && subtitle && <div className="bm-quiz-subtitle">{subtitle}</div>}
-                {kvQuiz ? (
+                {compactQuiz && subtitle && <div className="bm-quiz-subtitle">{subtitle}</div>}
+                {compactQuiz ? (
                   <div className="bm-quiz-kv-prompt">
                     <div className="bm-quiz-kv-illustration" aria-hidden="true">
                       {currentQ.quizIllustration
@@ -1291,10 +1478,16 @@ export default function BMLessonQuizLayout({
                     <div className="bm-quiz-kv-word-row">
                       <div className="bm-quiz-kv-word-hint">
                         {answered ? (
-                          <span className={selected === correctIdx ? 'is-correct' : 'is-wrong'}>{currentQ.word}</span>
+                          compactQuiz ? (
+                            <span className="is-correct">
+                              <span className="is-blank is-filled"><span className="is-blank-glyph">{correctAnswer}</span></span>{currentQ.rest}
+                            </span>
+                          ) : (
+                            <span className={selected === correctIdx ? 'is-correct' : 'is-wrong'}>{currentQ.word}</span>
+                          )
                         ) : (
                           <>
-                            <span className="is-blank">__</span>{currentQ.rest}
+                            <span className="is-blank"><span className="is-blank-glyph">{currentQ.blank || '?'}</span></span>{currentQ.rest}
                           </>
                         )}
                       </div>
@@ -1308,9 +1501,11 @@ export default function BMLessonQuizLayout({
                         <QuizSpeakerIcon />
                       </button>
                     </div>
-                    <div className="bm-quiz-kv-jawi" lang="ms" aria-label={language === 'bm' ? 'Tulisan Jawi' : 'Jawi script'}>
-                      {currentQ.jawi}
-                    </div>
+                    {currentQ.jawi && (
+                      <div className="bm-quiz-kv-jawi" lang="ms" aria-label={language === 'bm' ? 'Tulisan Jawi' : 'Jawi script'}>
+                        {currentQ.jawi}
+                      </div>
+                    )}
                   </div>
                 ) : instructionMode ? (
                   currentQ.audioText && (
@@ -1340,7 +1535,7 @@ export default function BMLessonQuizLayout({
                     )}
                   </div>
                 )}
-                {!kvQuiz && subtitle && <div className="bm-quiz-subtitle">{subtitle}</div>}
+                {!compactQuiz && subtitle && <div className="bm-quiz-subtitle">{subtitle}</div>}
                 {hideEmoji && currentQ.question ? (
                   (() => {
                     const parts = currentQ.question.split('\n');
@@ -1359,7 +1554,7 @@ export default function BMLessonQuizLayout({
                     </p>
                   </div>
                 )}
-                {!kvQuiz && !instructionMode && currentQ.audioText && !matchLearn && (
+                {!compactQuiz && !instructionMode && currentQ.audioText && !matchLearn && (
                   <button className="bm-quiz-replay-btn" onClick={handleReplay}>
                     🔊 {language === 'bm' ? 'Dengar Semula' : 'Replay'}
                   </button>
@@ -1372,7 +1567,7 @@ export default function BMLessonQuizLayout({
                     const isWrongChoice = answered && isSelected && i !== correctIdx;
                     // Letters/syllables (≤3 chars) display uppercase at large size;
                     // words/sentences keep natural casing at the smaller word-opt size.
-                    const isWordOpt = !kvQuiz && (!!currentQ.emoji || opt.length > 2);
+                    const isWordOpt = !compactQuiz && (!!currentQ.emoji || opt.length > 2);
                     let cls = 'bm-quiz-opt';
                     if (isSelected && !answered) cls += ' selected';
                     if (isCorrectChoice) cls += ' correct';
@@ -1388,14 +1583,18 @@ export default function BMLessonQuizLayout({
                 </div>
 
                 <div className="bm-quiz-feedback-zone" aria-live="polite" role="status">
-                  {kvQuiz && answered && selected === correctIdx && (
+                  {compactQuiz && answered && selected === correctIdx && (
                     <div className="bm-quiz-feedback correct">
                       🎉 {language === 'bm' ? `Hebat! Jawapan betul: “${currentQ.word}”` : `Great! Correct answer: “${currentQ.word}”`}
                     </div>
                   )}
                   {answered && selected !== correctIdx && (
                     <div className="bm-quiz-feedback wrong">
-                      {matchLearn ? '💡' : '❌'} {language === 'bm' ? 'Jawapan' : 'Answer'}: {kvQuiz ? correctAnswer : ((currentQ.emoji || correctAnswer.length > 3) ? correctAnswer : correctAnswer.toUpperCase())}
+                      {compactQuiz
+                        ? (language === 'bm'
+                          ? `❌ Oops! Jawapan yang betul ialah “${correctAnswer}”.`
+                          : `❌ Not quite. The correct answer is “${correctAnswer}”.`)
+                        : <>{matchLearn ? '💡' : '❌'} {language === 'bm' ? 'Jawapan' : 'Answer'}: {(currentQ.emoji || correctAnswer.length > 3) ? correctAnswer : correctAnswer.toUpperCase()}</>}
                     </div>
                   )}
                 </div>

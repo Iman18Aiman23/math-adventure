@@ -286,9 +286,67 @@ const GROUPS = {
 
 const cardKey = (v) => v.id || v.letter;
 
-const KV_BG_CONSONANTS = ['B', 'C', 'D', 'F', 'G'];
-const KV_BG_CARDS = withColors(
-  KV_BG_CONSONANTS.flatMap((letter) => getKVSeriesByLetter(letter)).map((item) => {
+const KV_ROUTE_DEFS = [
+  {
+    group: 'kv-bd',
+    topicId: '1-1-10-kv-b-d',
+    consonants: ['B', 'C', 'D'],
+    title: { bm: 'Huruf KV B-D', en: 'KV Letters B-D' },
+    heading: { bm: 'Mari Belajar Huruf KV B-D', en: "Let's Learn KV Letters B-D" },
+    review: null,
+  },
+  {
+    group: 'kv-fh',
+    topicId: '1-1-11-kv-f-h',
+    consonants: ['F', 'G', 'H'],
+    title: { bm: 'Huruf KV F-H', en: 'KV Letters F-H' },
+    heading: { bm: 'Mari Belajar Huruf KV F-H', en: "Let's Learn KV Letters F-H" },
+    review: 'kv-bd',
+  },
+  {
+    group: 'kv-jl',
+    topicId: '1-1-12-kv-j-l',
+    consonants: ['J', 'K', 'L'],
+    title: { bm: 'Huruf KV J-L', en: 'KV Letters J-L' },
+    heading: { bm: 'Mari Belajar Huruf KV J-L', en: "Let's Learn KV Letters J-L" },
+    review: 'kv-fh',
+  },
+  {
+    group: 'kv-mp',
+    topicId: '1-1-13-kv-m-p',
+    consonants: ['M', 'N', 'P'],
+    title: { bm: 'Huruf KV M-P', en: 'KV Letters M-P' },
+    heading: { bm: 'Mari Belajar Huruf KV M-P', en: "Let's Learn KV Letters M-P" },
+    review: 'kv-jl',
+  },
+  {
+    group: 'kv-qs',
+    topicId: '1-1-14-kv-q-s',
+    consonants: ['Q', 'R', 'S'],
+    title: { bm: 'Huruf KV Q-S', en: 'KV Letters Q-S' },
+    heading: { bm: 'Mari Belajar Huruf KV Q-S', en: "Let's Learn KV Letters Q-S" },
+    review: 'kv-mp',
+  },
+  {
+    group: 'kv-tw',
+    topicId: '1-1-15-kv-t-w',
+    consonants: ['T', 'V', 'W'],
+    title: { bm: 'Huruf KV T-W', en: 'KV Letters T-W' },
+    heading: { bm: 'Mari Belajar Huruf KV T-W', en: "Let's Learn KV Letters T-W" },
+    review: 'kv-qs',
+  },
+  {
+    group: 'kv-xz',
+    topicId: '1-1-16-kv-x-z',
+    consonants: ['X', 'Y', 'Z'],
+    title: { bm: 'Huruf KV X-Z', en: 'KV Letters X-Z' },
+    heading: { bm: 'Mari Belajar Huruf KV X-Z', en: "Let's Learn KV Letters X-Z" },
+    review: 'kv-tw',
+  },
+];
+
+const buildKvCards = (consonants) => withColors(
+  consonants.flatMap((letter) => getKVSeriesByLetter(letter)).map((item) => {
     const word = stripHighlightMarkers(item.ms.word).toLowerCase();
     return {
       id: item.id,
@@ -304,42 +362,129 @@ const KV_BG_CARDS = withColors(
   }),
 );
 
-const KV_BG_PILLS = KV_BG_CONSONANTS.map((letter, i) => ({
+const buildKvPills = (cards, consonants) => consonants.map((letter, i) => ({
   id: letter,
   label: letter,
-  index: KV_BG_CARDS.findIndex((v) => v.letter === letter),
-  ids: KV_BG_CARDS.filter((v) => v.letter === letter).map(cardKey),
+  index: cards.findIndex((v) => v.letter === letter),
+  ids: cards.filter((v) => v.letter === letter).map(cardKey),
   ...PREMIUM_HUES[i % PREMIUM_HUES.length],
 }));
 
-GROUPS['kv-bg'] = {
-  topicId: '1-1-10-kv-b-g',
-  title: { bm: 'Huruf KV B-G', en: 'KV Letters B-G' },
-  heading: { bm: 'Mari Belajar Huruf KV B-G', en: "Let's Learn KV Letters B-G" },
-  letters: KV_BG_CARDS,
-  pills: KV_BG_PILLS,
+const buildKvQuizQuestions = (cards) => {
+  const syllables = [...new Set(cards.map((v) => v.kv))];
+  return cards.map((v) => ({
+    question: 'kvStart',
+    audioText: v.word,
+    answer: v.kv,
+    options: shuffle([v.kv, ...shuffle(syllables.filter((kv) => kv !== v.kv)).slice(0, 2)]),
+    emoji: v.emoji,
+    word: v.word,
+    rest: v.word.slice(v.kv.length),
+    blank: '?',
+    jawi: v.jawi,
+    quizIllustration: KV_QUIZ_ART[v.word] || null,
+  }));
 };
 
-const KV_SYLLABLES = [...new Set(KV_BG_CARDS.map((v) => v.kv))];
-const KV_BG_QUIZ_QUESTIONS = KV_BG_CARDS.map((v) => ({
-  question: 'kvStart',
-  audioText: v.word,
-  answer: v.kv,
-  options: shuffle([v.kv, ...shuffle(KV_SYLLABLES.filter((kv) => kv !== v.kv)).slice(0, 2)]),
-  emoji: v.emoji,
-  word: v.word,
-  rest: v.word.slice(v.kv.length),
-  jawi: v.jawi,
-  quizIllustration: KV_QUIZ_ART[v.word] || null,
-}));
+const KV_ROUTE_QUESTIONS = {};
+const KV_ROUTE_BY_GROUP = {};
+
+KV_ROUTE_DEFS.forEach((def) => {
+  const cards = buildKvCards(def.consonants);
+  KV_ROUTE_QUESTIONS[def.group] = buildKvQuizQuestions(cards);
+  KV_ROUTE_BY_GROUP[def.group] = def;
+  GROUPS[def.group] = {
+    topicId: def.topicId,
+    title: def.title,
+    heading: def.heading,
+    letters: cards,
+    pills: buildKvPills(cards, def.consonants),
+    isKvRoute: true,
+  };
+});
+
+// The first KV route has no earlier KV route, so its 30% review comes from
+// the vowel syllables learned at the start of the A–Z journey.
+const KV_VOWEL_REVIEW_QUESTIONS = buildKvQuizQuestions(buildKvCards(['A', 'E', 'I', 'O', 'U']));
+
+// Consonant groups use the same compact prompt as the KV quiz: the child sees
+// the word's icon with its first consonant hidden, then picks the consonant
+// that completes the word. Distractors stay inside the current letter group.
+const CONSONANT_GROUP_LETTERS = {
+  'konsonan-bj': ['B', 'C', 'D', 'F', 'G', 'H', 'J'],
+  'konsonan-kr': ['K', 'L', 'M', 'N', 'P', 'Q', 'R'],
+  'konsonan-sz': ['S', 'T', 'V', 'W', 'X', 'Y', 'Z'],
+};
+
+const buildConsonantQuizQuestions = (topicId, consonants) => {
+  const letters = consonants.map((letter) => letter.toUpperCase());
+  return (BM_QUESTIONS[topicId] || []).map((q) => {
+    const word = q.answer.toLowerCase();
+    const answer = word[0].toUpperCase();
+    const distractors = shuffle(letters.filter((letter) => letter !== answer)).slice(0, 3);
+    return {
+      question: 'konsonanStart',
+      audioText: word,
+      answer,
+      options: shuffle([answer, ...distractors]),
+      emoji: q.emoji,
+      word: q.answer,
+      rest: word.slice(1),
+      blank: '?',
+    };
+  });
+};
+
+const CONSONANT_QUESTIONS = {};
+Object.entries(CONSONANT_GROUP_LETTERS).forEach(([group, consonants]) => {
+  CONSONANT_QUESTIONS[group] = buildConsonantQuizQuestions(GROUPS[group].topicId, consonants);
+});
+
+// Vowels use the same compact prompt: the initial vowel is hidden and the
+// child picks the vowel that completes the word.
+const VOWEL_LETTERS = ['A', 'E', 'I', 'O', 'U'];
+
+const buildVowelQuizQuestions = (topicId) => (
+  (BM_QUESTIONS[topicId] || []).map((q) => {
+    const word = q.answer.toLowerCase();
+    const answer = word[0].toUpperCase();
+    const distractors = shuffle(VOWEL_LETTERS.filter((letter) => letter !== answer)).slice(0, 3);
+    return {
+      question: 'vokalStart',
+      audioText: word,
+      answer,
+      options: shuffle([answer, ...distractors]),
+      emoji: q.emoji,
+      word: q.answer,
+      rest: word.slice(1),
+      blank: '?',
+    };
+  })
+);
+
+const VOWEL_QUESTIONS = {
+  vokal: buildVowelQuizQuestions(GROUPS.vokal.topicId),
+};
+
+const CONSONANT_REVIEW_SOURCES = {
+  'konsonan-bj': [],
+  'konsonan-kr': ['konsonan-bj'],
+  'konsonan-sz': ['konsonan-bj', 'konsonan-kr'],
+};
 
 const QUIZ_FOOTER = {
   vokal: { bm: 'Kuiz Kosa Kata Vokal', en: 'Vocabulary Quiz' },
   'konsonan-bj': { bm: 'Kuiz Konsonan B–J', en: 'Consonants Quiz' },
   'konsonan-kr': { bm: 'Kuiz Konsonan K–R', en: 'Consonants Quiz' },
   'konsonan-sz': { bm: 'Kuiz Konsonan S–Z', en: 'Consonants Quiz' },
-  'kv-bg': { bm: 'Kuiz Huruf KV B-G', en: 'KV Letters Quiz' },
 };
+
+KV_ROUTE_DEFS.forEach((def) => {
+  QUIZ_FOOTER[def.group] = {
+    bm: `Kuiz ${def.title.bm}`,
+    en: 'KV Letters Quiz',
+  };
+});
 
 const LETTER_PROGRESS_KEY = 'bm-letter-learn-progress';
 
@@ -554,7 +699,7 @@ function LetterLearnPage({ cfg, onBack, onStartQuiz, topicTitle, language, ...ac
   const heroLg = 'clamp(60px, 13vh, 100px)';
   const useFeatureCard = true;
   const isVowelLesson = cfg.topicId === '1-1-1-mendengar-menyebut';
-  const showKvFormula = cfg.topicId === '1-1-10-kv-b-g';
+  const showKvFormula = Boolean(cfg.isKvRoute);
   const pills = cfg.pills
     || cfg.letters.map((v, index) => ({ id: cardKey(v), label: v.letter, index, ids: [cardKey(v)] }));
   const activeCard = cfg.letters[activeIndex];
@@ -1621,28 +1766,41 @@ const REVIEW_SOURCES = {
   'konsonan-bj': ['1-1-1-mendengar-menyebut'],
   'konsonan-kr': ['1-1-1-mendengar-menyebut', '1-1-3-konsonan-bj'],
   'konsonan-sz': ['1-1-1-mendengar-menyebut', '1-1-3-konsonan-bj', '1-1-4-konsonan-kr'],
-  'kv-bg': ['1-1-1-mendengar-menyebut', '1-1-3-konsonan-bj', '1-1-4-konsonan-kr', '1-1-5-konsonan-sz'],
 };
 
 export default function MengenalHuruf({ group = 'vokal', onBack, language = 'bm', topicComplete, onNextTopic, ...accountProps }) {
   const cfg = GROUPS[group] || GROUPS.vokal;
   const [page, setPage] = useState('learn');
+  const isKvGroup = Boolean(cfg.isKvRoute);
+  const isConsonantGroup = Boolean(CONSONANT_QUESTIONS[group]);
+  const isVowelGroup = Boolean(VOWEL_QUESTIONS[group]);
 
   const currentQs = useMemo(
     () => withQuizAudio(
-      group === 'kv-bg' ? KV_BG_QUIZ_QUESTIONS : (BM_QUESTIONS[cfg.topicId] || []),
+      isKvGroup
+        ? (KV_ROUTE_QUESTIONS[group] || [])
+        : isConsonantGroup
+        ? (CONSONANT_QUESTIONS[group] || [])
+        : isVowelGroup
+        ? (VOWEL_QUESTIONS[group] || [])
+        : (BM_QUESTIONS[cfg.topicId] || []),
       language,
     ),
-    [cfg.topicId, group, language],
+    [cfg.topicId, group, language, isKvGroup, isConsonantGroup, isVowelGroup],
   );
-  const reviewQs = useMemo(
-    () => group === 'kv-bg'
-      ? []
-      : (REVIEW_SOURCES[group] || []).flatMap(id => withQuizAudio(BM_QUESTIONS[id] || [], language)),
-    [group, language],
-  );
+  const reviewQs = useMemo(() => {
+    if (isConsonantGroup) {
+      return (CONSONANT_REVIEW_SOURCES[group] || [])
+        .flatMap(g => withQuizAudio(CONSONANT_QUESTIONS[g] || [], language));
+    }
+    if (!isKvGroup) {
+      return (REVIEW_SOURCES[group] || []).flatMap(id => withQuizAudio(BM_QUESTIONS[id] || [], language));
+    }
+    const route = KV_ROUTE_BY_GROUP[group];
+    return route?.review ? (KV_ROUTE_QUESTIONS[route.review] || []) : KV_VOWEL_REVIEW_QUESTIONS;
+  }, [group, language, isKvGroup, isConsonantGroup]);
 
-  const quiz = useBMQuiz(currentQs, reviewQs, 15);
+  const quiz = useBMQuiz(currentQs, reviewQs, isKvGroup ? 20 : 15);
 
   const topicTitle = language === 'bm' ? cfg.title.bm : cfg.title.en;
   const quizFooter = QUIZ_FOOTER[group]?.[language] || topicTitle;
@@ -1679,9 +1837,15 @@ export default function MengenalHuruf({ group = 'vokal', onBack, language = 'bm'
         quiz={quiz}
         language={language}
         accentColor={ACCENT}
-        kvQuiz={group === 'kv-bg'}
-        subtitle={group === 'kv-bg'
+        kvQuiz={isKvGroup}
+        consonantQuiz={isConsonantGroup}
+        vowelQuiz={isVowelGroup}
+        subtitle={isKvGroup
           ? (language === 'bm' ? '⭐ KUIZ KILAT · MODUL 2 (KV)' : '⭐ QUICK QUIZ · MODULE 2 (KV)')
+          : isConsonantGroup
+          ? (language === 'bm' ? '⭐ KUIZ KONSONAN' : '⭐ CONSONANT QUIZ')
+          : isVowelGroup
+          ? (language === 'bm' ? '⭐ KUIZ VOKAL' : '⭐ VOWEL QUIZ')
           : undefined}
         onShowLearn={() => setPage('learn')}
         footerText={`Bahasa Melayu KSSR · ${quizFooter}`}

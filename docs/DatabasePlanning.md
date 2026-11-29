@@ -13,6 +13,7 @@ The database must give each signed-in learner one consistent source of truth for
 - Email/password registration and login, Google login, Facebook login, sign-out, and account recovery through Supabase Auth.
 - A learner profile and private profile preferences.
 - Per-topic progress and per-attempt learning history across all subjects.
+- Per-card heard state for the Bahasa Melayu A–Z letter lessons.
 - XP, level, daily streak, hearts, gems, and stars.
 - Profile activity charts, subject progress, recent sessions, and achievement summaries.
 - Achievement definitions and per-user unlocks.
@@ -31,6 +32,7 @@ Subscriptions, payments, invoices, in-app notifications, daily reward calendars,
 | `WelcomeModal` | Email/password, Google, and Facebook controls are present but disabled. The working flow is a local guest name. Guest progress is described as device-only. | Use Supabase Auth for email/password and Google/Facebook. Keep guest mode local until account conversion; then import the guest's data once, after explicit user action. Never use the local generated ID as an authenticated database identity. |
 | `HomePage` | Shows subject and age-group cards. It has no subject progress bars or per-subject learning status yet. | Use shared topic-progress data to power future subject summaries. Do not create a second homepage-specific progress store. Subject access/locked state is currently controlled by frontend access helpers and should not be treated as database authorization. |
 | `ReadingPage` | Has six menu choices (KV, KVK, words, sentences, reading challenge, short story). The challenge has 15 levels. The challenge completion state currently comes from `useGameState('reading-challenge')`; the page also reads gamification progress for its continue-course CTA. | Save each completed lesson/level under a stable `reading` topic key; record attempts, best score where available, completion time, and XP in shared learning tables. |
+| `AZLearningPage` / `MengenalHuruf` | `AZLearningPage` is the Reading hub's A–Z trail; it lists the Tahun 1 letter topics from `ModuleData` (`1-1-1`, `1-1-3`, `1-1-4`, `1-1-5`) plus the KV B–G topic `1-1-10`. `MengenalHuruf` renders the letter cards for those topics and stores heard-card IDs in `localStorage['bm-letter-learn-progress']` as `{ [topicId]: string[] }`. Topic completion is stored separately in `localStorage['bm-progress']` through `markTopicCompleted`. KV B–G cards are generated from `src/data/curriculum/bm_kv.js` and its quiz from `BM_QUESTIONS` in `ModuleData.js`. | Seed the BM letter topics in `learning_topics` under subject `bm`. Store topic completion in `topic_progress` and per-card heard state in an item-level progress table keyed by stable curriculum card IDs (`v_a`, `kv_ba`, `bu`, …). Keep letter/word/Jawi curriculum definitions in app content/seed data, not duplicated per learner. Do not treat "all cards heard" as topic completion; it only unlocks the quiz. |
 | `BMPage` / `BMSpeakGame` | Has five speaking categories: `bm_kv`, `bm_kvk`, `en_long_vowels`, `numbers`, `common_objects`. A correct speech item updates in-memory round streak and calls `gameState.addWin(10)`; the viewed flow does not persist per-category completion or attempt history. | Record a speaking session by category and its outcome. Store no raw microphone audio or transcript by default. |
 | `MathHome` | Has four sub-games: `operations`, `faq`, `datetime`, `journey`. The Math Journey stores completed level/unit state in `mathJourneyProgress`; stars/gems are also updated through legacy `gameData`. | Store topic attempts in the shared tables and Math Journey's level/unit completion in a small dedicated progress table. Merge its rewards into the same canonical wallet. |
 | `LeaderboardHome` | The subject selector offers Reading, Mathematics, and Jawi, but rows are hard-coded demo players. The signed-in/local player's overall star total comes from `gameData`; displayed sample rank is not a real rank. | Replace demo rows with a privacy-filtered server query/RPC. Rank per selected subject using database-backed results only. Clearly separate or remove sample data in production. |
@@ -47,6 +49,8 @@ Subscriptions, payments, invoices, in-app notifications, daily reward calendars,
 | `mathJourneyProgress` | Completed levels/units, best scores, stars, diamonds | `math_journey_progress`, `learning_sessions`, and wallet ledger entries only when the source record can be safely reconciled |
 | `iman-profile:<playerName>` | Display-name override, optional email, base64 avatar | `profiles`; upload avatar bytes to a private/user-scoped Storage path and save the resulting path, not the data URL |
 | `useGameState('reading-challenge')` | Unlock identifiers such as `reading-complete-<level>` | `topic_progress` for stable reading level topic IDs |
+| `bm-progress` (`useModuleProgress`) | `{ [topicId]: true }` completion flags for Bahasa Melayu topics, written by `markTopicCompleted` after a quiz pass | `topic_progress` for the BM topic IDs; migrate once per account |
+| `bm-letter-learn-progress` (`MengenalHuruf`) | `{ [topicId]: cardKey[] }` heard letter/syllable cards, where `cardKey` is `v.id || v.letter` (vowels use `A`–`U`; KV cards use curriculum IDs such as `kv_ba`, `bu`) | `bm_letter_progress` item-level rows (see §3); migrate heard IDs once and validate them against the current topic catalog |
 
 `getUserId()` currently creates a local UUID and the local gamification repository does not isolate its single local-storage document by `userId`. These IDs are useful for local guest storage only. Once Auth is enabled, every database `user_id` must be the Supabase Auth UUID from the verified session (`auth.uid()`); never accept a client-supplied ID as proof of identity.
 
@@ -62,6 +66,7 @@ auth.users
   ├── learner_wallets (one-to-one)
   ├── learner_streaks (one-to-one)
   ├── topic_progress (one per learner + subject + topic)
+  ├── bm_letter_progress (one per learner + BM topic + card)
   ├── learning_sessions (many)
   │     └── optional session details (not raw answers by default)
   ├── daily_activity (one per learner + local activity date)
@@ -70,6 +75,7 @@ auth.users
   └── assessment_attempts (many)
 
 learning_topics ── topic_progress
+learning_topics ── bm_letter_progress
 achievement_definitions ── user_achievements
 assessment_definitions ── assessment_attempts
 profiles (optional guardian) ── guardian_learner_links ── profiles (learner)
@@ -130,7 +136,7 @@ Content manifest used for stable topic identity, display order, and progress den
 - `created_at`, `updated_at TIMESTAMPTZ NOT NULL`
 - Primary key: `(subject_code, topic_id)`
 
-Use stable codes. Examples: `reading` with topics for `kv`, `kvk`, `words`, `sentences`, `reading-challenge`, `short-story`, and `reading-level-01` through `reading-level-15`; `speaking` with the five category IDs listed above; `math` with `operations`, `faq`, `datetime`, and `journey`. Add current KSSR/Islamic/Jawi curriculum IDs from their content manifests as those pages are connected. Do not use translated titles as keys.
+Use stable codes. Examples: `reading` with topics for `kv`, `kvk`, `words`, `sentences`, `reading-challenge`, `short-story`, and `reading-level-01` through `reading-level-15`; `speaking` with the five category IDs listed above; `math` with `operations`, `faq`, `datetime`, and `journey`; `bm` with the letter topics `1-1-1-mendengar-menyebut`, `1-1-3-konsonan-bj`, `1-1-4-konsonan-kr`, `1-1-5-konsonan-sz`, and the KV routes `1-1-10-kv-b-d`, `1-1-11-kv-f-h`, `1-1-12-kv-j-l`, `1-1-13-kv-m-p`, `1-1-14-kv-q-s`, `1-1-15-kv-t-w`, `1-1-16-kv-x-z` (add the remaining `1-1-*` BM topics from `ModuleData.js` as they are connected). Add current KSSR/Islamic/Jawi curriculum IDs from their content manifests as those pages are connected. Do not use translated titles as keys.
 
 #### `topic_progress`
 
@@ -151,6 +157,21 @@ Current best-known state for a learner/topic. This is the canonical source for H
 - Constraint: `best_score <= best_total` when `best_total > 0`
 
 Only set `first_completed_at` when the completion condition is met. For non-scored speaking activities, completion is represented by a completed session and progress state; do not fabricate a score.
+
+#### `bm_letter_progress`
+
+Item-level "heard" state for the Bahasa Melayu A–Z letter lessons (`MengenalHuruf`). This replaces `localStorage['bm-letter-learn-progress']` and keeps the quiz-unlock count (`heard / total`) consistent across devices.
+
+- `user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE`
+- `subject_code TEXT NOT NULL DEFAULT 'bm' CHECK (subject_code = 'bm')`
+- `topic_id TEXT NOT NULL`
+- `item_id TEXT NOT NULL` — stable card key: a vowel letter (`A`–`U`), a KV curriculum ID (`kv_ba`, `kv_bu`), or a KV-BG card ID
+- `heard_at TIMESTAMPTZ NOT NULL DEFAULT now()`
+- `learning_session_id UUID NULL REFERENCES learning_sessions(id) ON DELETE SET NULL`
+- Primary key: `(user_id, subject_code, topic_id, item_id)`
+- Foreign key: `(subject_code, topic_id) REFERENCES learning_topics(subject_code, topic_id)`
+
+This table is intentionally separate from `topic_progress`: hearing every card only unlocks the quiz, while topic completion is still driven by passing the quiz (currently ≥70%). `cardKey` in `MengenalHuruf` is `v.id || v.letter`, so migrate only IDs that still exist in the current topic catalog and normalize the vowel keys. Do not store the letter/word/Jawi display text here; it belongs to the curriculum content/seed data (`src/data/curriculum/bm_kv.js`, `BM_QUESTIONS` in `ModuleData.js`). The same shape can later be generalized if other subjects need per-item progress.
 
 #### `learning_sessions`
 
@@ -329,6 +350,13 @@ This makes progress change when Reading, Speaking, Math, or another subject save
 - Speaking creates one session per category practice round. Record duration and completion only; do not store audio by default.
 - Aggregate `best_score`/`best_total` only for activities that actually have numeric question scores. Keep completion-only speaking results separate from scored percentages.
 
+### Bahasa Melayu letters
+
+- `AZLearningPage` is a hub, not a progress writer: it reads the Tahun 1 `mendengar` topic catalog (`1-1-1`, `1-1-3`, `1-1-4`, `1-1-5`) plus `1-1-10` from `learning_topics`. Do not add a separate AZ hub progress store.
+- `MengenalHuruf` writes one `bm_letter_progress` row per heard card and derives the "heard / total" count from those rows. This state only unlocks the quiz; do not mark the topic complete from it.
+- Passing the quiz (currently ≥70%) writes `topic_progress` and one completed `learning_sessions` row. The quiz may mix current and earlier letter groups via `REVIEW_SOURCES`; attribute the session to the topic being studied.
+- KV B–G cards and quiz questions are generated from `bm_kv.js` and `ModuleData.js`. Store only the curriculum card/topic IDs as learner data; do not duplicate word, emoji, or Jawi text into progress rows.
+
 ### Mathematics
 
 - Map `MathHome` IDs to the topic manifest: `operations`, `faq`, `datetime`, `journey`.
@@ -477,6 +505,18 @@ create table public.learning_sessions (
     references public.learning_topics(subject_code, topic_id) on delete restrict
 );
 
+create table public.bm_letter_progress (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  subject_code text not null default 'bm' check (subject_code = 'bm'),
+  topic_id text not null,
+  item_id text not null,
+  heard_at timestamptz not null default now(),
+  learning_session_id uuid references public.learning_sessions(id) on delete set null,
+  primary key (user_id, subject_code, topic_id, item_id),
+  foreign key (subject_code, topic_id)
+    references public.learning_topics(subject_code, topic_id) on delete restrict
+);
+
 create table public.daily_activity (
   user_id uuid not null references auth.users(id) on delete cascade,
   activity_date date not null,
@@ -582,6 +622,8 @@ create index learning_sessions_recent_idx
 create index learning_sessions_subject_idx
   on public.learning_sessions (subject_code, completed_at desc)
   where status = 'completed';
+create index bm_letter_progress_topic_idx
+  on public.bm_letter_progress (user_id, topic_id);
 create index daily_activity_range_idx
   on public.daily_activity (user_id, activity_date desc);
 create index assessment_attempts_recent_idx
@@ -599,6 +641,7 @@ alter table public.profiles enable row level security;
 alter table public.legacy_imports enable row level security;
 alter table public.topic_progress enable row level security;
 alter table public.learning_sessions enable row level security;
+alter table public.bm_letter_progress enable row level security;
 alter table public.learner_stats enable row level security;
 alter table public.learner_streaks enable row level security;
 alter table public.learner_wallets enable row level security;
@@ -625,6 +668,8 @@ create policy "update own profile" on public.profiles
   with check (id = (select auth.uid()));
 
 create policy "read own topic progress" on public.topic_progress
+  for select to authenticated using (user_id = (select auth.uid()));
+create policy "read own bm letter progress" on public.bm_letter_progress
   for select to authenticated using (user_id = (select auth.uid()));
 create policy "read own sessions" on public.learning_sessions
   for select to authenticated using (user_id = (select auth.uid()));
@@ -678,7 +723,7 @@ These are contracts, not functions already present in the repository. Avoid putt
 
 1. Add a database-backed implementation of the existing `GamificationRepository` contract; preserve the local repository for guests/offline behavior.
 2. Scope every repository call to the authenticated Supabase user. Re-fetch or clear local component state on account change/sign-out.
-3. Persist topic progress and learning sessions from Reading, Speaking, Math games, and Math Journey.
+3. Persist topic progress and learning sessions from Reading, Speaking, Math games, and Math Journey, plus Bahasa Melayu letter topics (`bm_letter_progress`, `topic_progress`, `learning_sessions`).
 4. Add trusted idempotent RPCs for XP, wallet changes, hearts, daily streak, and completion awards.
 5. Add an explicit “save guest progress to account” flow. Upload profile images to Storage and update the database profile.
 
@@ -706,6 +751,7 @@ These are contracts, not functions already present in the repository. Avoid putt
 - [ ] Each active subject/topic has a stable catalog ID and is represented in shared progress.
 - [ ] Home progress is computed from all subject activity and has a complete catalog denominator.
 - [ ] Reading's six choices and 15 challenge levels persist completion and attempts.
+- [ ] Bahasa Melayu letter topics persist per-card heard state in `bm_letter_progress`; quiz passes update `topic_progress` and do not duplicate heard state as completion.
 - [ ] Speaking persists category sessions without collecting audio by default.
 - [ ] Mathematics Journey persists level/unit state and cannot award repeated rewards on retries.
 - [ ] XP, gems, stars, hearts, and daily streak have one canonical source and server-trusted update path.
@@ -722,7 +768,11 @@ These are contracts, not functions already present in the repository. Avoid putt
 - `src/components/WelcomeModal.jsx`
 - `src/components/HomePage.jsx`
 - `src/components/ReadingPage/ReadingPage.jsx`
+- `src/components/ReadingPage/AZLearningPage.jsx`
 - `src/components/ReadingPage/games/ReadingJourney.jsx`
+- `src/components/BahasaMelayuPage/Tahun1/Module1_Mendengar/MengenalHuruf.jsx`
+- `src/components/BahasaMelayuPage/_shared/ModuleData.js`
+- `src/components/BahasaMelayuPage/_shared/useModuleProgress.js`
 - `src/components/SpeakingPage/BMPage.jsx`
 - `src/components/SpeakingPage/BMSpeakGame.jsx`
 - `src/components/MathematicsPage/MathHome.jsx`
@@ -736,3 +786,4 @@ These are contracts, not functions already present in the repository. Avoid putt
 - `src/services/gameStatsManager.js`
 - `src/services/storageService.js`
 - `src/data/curriculum/assessment.js`
+- `src/data/curriculum/bm_kv.js`

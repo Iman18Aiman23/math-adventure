@@ -220,7 +220,7 @@ export default function BacaPerkataan({ onBack, language = 'bm', topicComplete, 
               </div>
               <span style={{ fontSize: 'clamp(28px, 4.4vw, 36px)', color: '#999', fontWeight: 'bold' }}>=</span>
               <div className="sk-slot-result" style={{ background: isAnswered ? (isCorrect ? C.correct : C.wrong) : '#F5F5F5', border: `2px solid ${isAnswered ? (isCorrect ? '#388E3C' : '#D32F2F') : '#DDD'}`, color: isAnswered ? '#fff' : '#ccc' }}>
-                {isAnswered ? q.word : '...'}
+                {isAnswered ? q.word : '?'}
               </div>
             </div>
             {!isAnswered && (

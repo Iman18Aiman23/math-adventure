@@ -6,14 +6,20 @@ import { PageHeader } from '../_shared/PageHeaderHero';
 import { playHoverSound } from '../../utils/soundManager';
 
 const TOPIC_NUMS = ['1.1', '1.2', '1.3', '1.4'];
-const KV_BG_TOPIC = {
-  id: '1-1-10-kv-b-g',
-  num: '1.10',
-  label: 'Huruf KV B-G',
+const KV_TOPICS = [
+  { id: '1-1-10-kv-b-d', num: '1.10', label: 'Huruf KV B-D' },
+  { id: '1-1-11-kv-f-h', num: '1.11', label: 'Huruf KV F-H' },
+  { id: '1-1-12-kv-j-l', num: '1.12', label: 'Huruf KV J-L' },
+  { id: '1-1-13-kv-m-p', num: '1.13', label: 'Huruf KV M-P' },
+  { id: '1-1-14-kv-q-s', num: '1.14', label: 'Huruf KV Q-S' },
+  { id: '1-1-15-kv-t-w', num: '1.15', label: 'Huruf KV T-W' },
+  { id: '1-1-16-kv-x-z', num: '1.16', label: 'Huruf KV X-Z' },
+].map(topic => ({
+  ...topic,
   icon: M1SukuKata,
   disabled: false,
   afterGoal: true,
-};
+}));
 
 export default function AZLearningPage({ onBack, language = 'bm', onSelectTopic, ...accountProps }) {
   const bm = language === 'bm';
@@ -24,7 +30,7 @@ export default function AZLearningPage({ onBack, language = 'bm', onSelectTopic,
       ...TOPIC_NUMS
         .map(num => module?.topics.find(topic => topic.num === num))
         .filter(Boolean),
-      KV_BG_TOPIC,
+      ...KV_TOPICS,
     ];
   }, []);
 

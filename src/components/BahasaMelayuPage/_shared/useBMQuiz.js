@@ -19,6 +19,7 @@ function preparePool(allQuestions, totalRounds) {
       // Optional visual-prompt fields used by the compact KV completion quiz.
       word: q.word || '',
       rest: q.rest || '',
+      blank: q.blank || '',
       jawi: q.jawi || '',
       quizIllustration: q.quizIllustration || null,
     };
