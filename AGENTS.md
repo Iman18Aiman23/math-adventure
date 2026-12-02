@@ -4,6 +4,16 @@
 
 - For feature tasks, always prefer using the Ponytail and Caveman plugins when applicable, so the user does not need to mention them each time.
 
+## Design System
+
+- Before creating or redesigning a page/component, read `docs/DESIGN_SYSTEM.md`.
+- Treat `src/index.css`, `src/components/_shared/DesignSystem.css`, and `src/components/_shared/` as the canonical UI implementation.
+- Reuse `Button`, `Badge`, `Input`, `StandardCard`, `StandardHeroBanner`, `SubjectMenuLayout`, and `PageHeader`.
+- Use `--ds-*` tokens for colors, typography, spacing, radii, shadows, and interaction states; do not introduce isolated page palettes or inline design values.
+- Use `PageContainer.css` and shared subject layouts before creating a new page shell.
+- New pages must include visible keyboard focus, 44px primary tap targets, reduced-motion support, semantic landmarks, accessible labels, and skip-link compatibility.
+- Test new or redesigned pages at 320px, 390px, tablet, 1366px, and 1920px widths.
+
 ## Architecture
 
 - **No React Router** — all navigation is state-driven via `useState` in `App.jsx`

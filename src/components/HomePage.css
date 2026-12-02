@@ -1,8 +1,8 @@
 /* ImanAI homepage. All shell adjustments are limited to this mounted page. */
 .view-container > .ih-root { width: 100%; max-width: none; }
 .ih-root {
-  --ih-ink: #081b49;
-  --ih-muted: #47658e;
+  --ih-ink: var(--ds-brand-navy);
+  --ih-muted: var(--ds-muted);
   display: grid;
   grid-template-rows: 44px minmax(132px, 1fr) minmax(min-content, 2.6fr) auto;
   gap: clamp(10px, 1.5dvh, 18px);

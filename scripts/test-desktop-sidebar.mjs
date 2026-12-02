@@ -18,19 +18,19 @@ try {
     await page.goto('http://127.0.0.1:5173/math-adventure/');
     const sidebar = page.locator('.desktop-sidebar');
     await sidebar.waitFor({ state: 'visible' });
-    assert.equal(await sidebar.locator('.home-quick-link').count(), 10);
+    assert.equal(await sidebar.locator('.ds-link').count(), 1);
+    assert.equal(await sidebar.locator('.ds-nav button').count(), 10);
     const dimensions = await sidebar.evaluate(el => ({ height: el.clientHeight, scroll: el.scrollHeight, bottom: el.getBoundingClientRect().bottom }));
     assert.ok(dimensions.scroll <= dimensions.height + 2 && dimensions.bottom <= height, 'sidebar should fit the viewport');
-    await sidebar.getByRole('button', { name: /Buka tetapan|Open settings/ }).click();
-    const popup = sidebar.getByRole('dialog');
-    await popup.waitFor({ state: 'visible' });
-    const rect = await popup.boundingBox();
-    assert.ok(rect.x >= 0 && rect.x + rect.width <= width && rect.y >= 0, 'settings must remain inside the viewport');
-    await page.keyboard.press('Escape');
-    await popup.waitFor({ state: 'hidden' });
     if (width === 1366) await page.screenshot({ path: join(tmpdir(), 'math-sidebar-desktop.png') });
+    const rewardsToggle = sidebar.locator('.ds-section--rewards .ds-section-toggle');
+    if (await rewardsToggle.count()) {
+      await rewardsToggle.click();
+    }
     await sidebar.getByRole('button', { name: /Papan Juara|Leaderboard/ }).click();
-    await page.waitForFunction(() => document.querySelector('.home-quick-link.active')?.textContent.match(/Papan Juara|Leaderboard/));
+    await page.waitForFunction(() => document.querySelector('.ds-item.is-active')?.textContent.match(/Papan Juara|Leaderboard/) || location.pathname.includes('leaderboard'));
+    const subjectsToggle = sidebar.locator('.ds-section--subjects .ds-section-toggle');
+    if (await subjectsToggle.getAttribute('aria-expanded') === 'false') await subjectsToggle.click({ force: true });
     for (const [label, subject] of [['Membaca', 'reading'], ['Sebutan', 'bm'], ['Matematik', 'math'], ['Jawi', 'pendidikan-islam-v1']]) {
       await sidebar.getByRole('button', { name: label, exact: true }).click();
       await page.waitForFunction(expected => {

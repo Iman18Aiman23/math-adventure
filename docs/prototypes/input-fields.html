@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Input field prototype | ImanAI Design System</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      color: #081b49;
+      background: #fbfaf7;
+      --input-border: #d8e0e5;
+      --input-focus: #477568;
+      --input-focus-ring: 0 0 0 3px rgba(71, 117, 104, .14);
+      --input-placeholder: #596879;
+      --muted: #64748b;
+      --danger: #ce4b56;
+    }
+
+    * { box-sizing: border-box; }
+    body { min-width: 320px; min-height: 100dvh; margin: 0; padding: 32px 16px; }
+    main { width: min(100%, 760px); margin: 0 auto; }
+    header { margin-bottom: 24px; }
+    .eyebrow { margin: 0 0 8px; color: #477568; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 5vw, 36px); letter-spacing: -.035em; }
+    .intro { max-width: 58ch; margin: 9px 0 0; color: var(--muted); line-height: 1.55; }
+    .prototype { padding: clamp(18px, 4vw, 32px); border: 1px solid #e1e4e6; border-radius: 20px; background: #fff; box-shadow: 0 12px 32px rgba(30, 48, 68, .07); }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 20px; }
+    .sample { min-width: 0; }
+    .sample label { display: block; margin-bottom: 8px; color: #25364e; font-size: 14px; font-weight: 650; }
+    .control { min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 13px; border: 1px solid var(--input-border); border-radius: 12px; background: #fff; color: #718092; transition: border-color 160ms ease, box-shadow 160ms ease; }
+    .control svg { width: 19px; height: 19px; flex: 0 0 auto; }
+    .control input { width: 100%; min-width: 0; height: 46px; padding: 0; border: 0; outline: 0; background: transparent; color: #081b49; font: inherit; font-size: 16px; font-weight: 500; line-height: 1.3; }
+    .control input::placeholder { color: var(--input-placeholder); opacity: 1; }
+    .control:focus-within, .control.is-focused { border-color: var(--input-focus); box-shadow: var(--input-focus-ring); }
+    .hint, .error { margin: 7px 0 0; font-size: 12px; line-height: 1.45; }
+    .hint { color: var(--muted); }
+    .error { color: #a93642; }
+    .control.is-invalid { border-color: var(--danger); background: #fffdfd; }
+    .control.is-invalid:focus-within { box-shadow: 0 0 0 3px rgba(206, 75, 86, .14); }
+    .control:has(input:disabled) { background: #f3f5f6; color: #89939d; }
+    .control input:disabled { color: #64748b; cursor: not-allowed; }
+    .tip { margin: 22px 0 0; padding-top: 16px; border-top: 1px solid #eceff1; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    @media (max-width: 560px) {
+      body { padding: 22px 14px; }
+      .grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+      .prototype { border-radius: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">ImanAI · Design system</p>
+      <h1>Input fields</h1>
+      <p class="intro">A quiet border at rest, clear labels, and one muted focus treatment. Click or tab into a field to preview the real focus state.</p>
+    </header>
+
+    <section class="prototype" aria-label="Input field state examples">
+      <div class="grid">
+        <div class="sample">
+          <label for="prototype-username">Username</label>
+          <div class="control">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
+            <input id="prototype-username" type="text" placeholder="Enter your username" autocomplete="username">
+          </div>
+          <p class="hint">Default state · 48px minimum height</p>
+        </div>
+
+        <div class="sample">
+          <label for="prototype-focused">Email address · focus</label>
+          <div class="control is-focused">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="prototype-focused" type="email" placeholder="name@example.com" autocomplete="email">
+          </div>
+          <p class="hint">Single muted-green border and soft halo</p>
+        </div>
+
+        <div class="sample">
+          <label for="prototype-error">Email address · error</label>
+          <div class="control is-invalid">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            <input id="prototype-error" type="email" value="not-an-email" aria-invalid="true" aria-describedby="prototype-error-message">
+          </div>
+          <p class="error" id="prototype-error-message">Enter an email address in the correct format.</p>
+        </div>
+
+        <div class="sample">
+          <label for="prototype-disabled">Username · disabled</label>
+          <div class="control">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
+            <input id="prototype-disabled" type="text" value="Aina" disabled>
+          </div>
+          <p class="hint">Muted surface and text; remains readable</p>
+        </div>
+      </div>
+      <p class="tip">Labels stay visible above fields. Placeholders provide examples, never the only accessible name. Focus, error, and disabled states each have one clear visual treatment.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -19,7 +19,7 @@
   gap: 8px;
   padding: var(--standard-card-padding);
   border: 1px solid #e2e8f0;
-  border-radius: 18px;
+  border-radius: var(--ds-radius-md);
   background: #fff;
   overflow: hidden;
   color: #29435d;

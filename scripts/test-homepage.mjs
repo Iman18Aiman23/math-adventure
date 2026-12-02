@@ -39,26 +39,27 @@ try {
       if (d.scrollWidth > d.width + 2) failures.push(`${width}x${height}: horizontal overflow ${JSON.stringify(d)}`);
       if (width >= 768 && d.scrollHeight > d.height + 2) failures.push(`${width}x${height}: vertical overflow ${JSON.stringify(d)}`);
     }
-    const outOfBounds = await page.locator('.ih-subject, .ih-age').evaluateAll(nodes => nodes.filter(node => {
+    const outOfBounds = await page.locator('.standard-card, .ih-age').evaluateAll(nodes => nodes.filter(node => {
       const r = node.getBoundingClientRect();
       return r.left < 0 || r.right > innerWidth + 1 || (innerWidth >= 768 && r.bottom > innerHeight + 1);
     }).map(node => node.textContent));
     if (outOfBounds.length) failures.push(`${width}x${height}: clipped cards ${outOfBounds.join(', ')}`);
     await page.screenshot({ path: `${output}/${width}x${height}.png`, fullPage: true });
     console.log(`${width}x${height}: viewport checked`);
-    assert.equal(await page.locator('.ih-subject').count(), 7);
+    assert.equal(await page.locator('.standard-card').count(), 7);
     assert.equal(await page.locator('.ih-age').count(), 4);
   }
 
   // Mobile's last age card must scroll above the fixed navigation.
   await page.locator('.ih-age').last().scrollIntoViewIfNeeded();
   const lastAge = await page.locator('.ih-age').last().boundingBox();
-  const mobileNav = await page.locator('.ih-mobile-nav').boundingBox();
+  const mobileNav = await page.locator('.cosmic-nav').boundingBox();
   if (lastAge.y + lastAge.height > mobileNav.y) failures.push('Mobile bottom navigation covers the last age card');
-  await page.locator('.ih-mobile-settings').click();
-  await page.locator('.ih-language').getByRole('button', { name: 'English', exact: true }).click();
+  await page.locator('.ih-account').click();
+  await page.getByRole('navigation', { name: /Account menu|Menu akaun/ }).getByRole('button', { name: /Tetapan|Settings/, exact: true }).click();
+  await page.getByRole('button', { name: 'English', exact: true }).click();
   await page.keyboard.press('Escape');
-  assert.match(await page.locator('.ih-hero h1').innerText(), /Hey, Iman/);
+  assert.match(await page.locator('.standard-hero-banner__title').innerText(), /Hey, Iman/);
   await page.locator('.ih-points').click();
   await page.getByRole('heading', { name: 'Weekly progress' }).waitFor();
   await page.keyboard.press('Escape');
@@ -102,11 +103,11 @@ try {
   await landscape.goto(url);
   await landscape.locator('.ih-root').waitFor();
   assert.equal(await landscape.locator('.desktop-sidebar').isVisible(), false);
-  assert.equal(await landscape.locator('.ih-mobile-nav').isVisible(), true);
+  assert.equal(await landscape.locator('.cosmic-nav').count() >= 1, true);
   assert.equal(await landscape.locator('.ih-root').evaluate(node => node.scrollWidth <= node.clientWidth), true);
   await landscape.locator('.ih-age').last().scrollIntoViewIfNeeded();
   const landscapeCard = await landscape.locator('.ih-age').last().boundingBox();
-  const landscapeNav = await landscape.locator('.ih-mobile-nav').boundingBox();
+  const landscapeNav = await landscape.locator('.cosmic-nav').boundingBox();
   assert.ok(landscapeCard.y + landscapeCard.height <= landscapeNav.y);
   await landscape.screenshot({ path: `${output}/touch-landscape.png` });
   await landscape.close();

@@ -1,7 +1,7 @@
 .standard-hero-banner {
-  --hero-ink: #102b62;
-  --hero-highlight: #00a3ff;
-  --hero-copy: #4a5568;
+  --hero-ink: var(--ds-brand-navy);
+  --hero-highlight: var(--ds-brand-blue-bright);
+  --hero-copy: var(--ds-muted);
   position: relative;
   isolation: isolate;
   display: grid;

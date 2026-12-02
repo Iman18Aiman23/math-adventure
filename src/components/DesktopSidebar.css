@@ -1,7 +1,7 @@
 /* Floating desktop navigation card — ImanAI Kids Academy (premium redesign).
    Palette + tokens standardised on the ReadingPage (KVLearningPage.css) system. */
 .desktop-sidebar {
-  /* Standard palette — mirrors KVLearningPage.css tokens */
+  /* Legacy component aliases mapped to the canonical ImanAI design system. */
   --ds-primary: #E8821A;
   --ds-primary-dark: #C2410C;
   --ds-primary-light: #EFF6FF;

@@ -1893,7 +1893,7 @@ export default function App() {
               now only shows on a true cold mount, when there's nothing to keep. */}
           <div className="app-content">
             <Suspense fallback={<LoadingSpinner />}>
-              <div key={viewKey} ref={viewContainerRef} className="view-container">
+              <div key={viewKey} ref={viewContainerRef} className="view-container" id="main-content" tabIndex="-1">
                 {renderContent()}
               </div>
             </Suspense>
